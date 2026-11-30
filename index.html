@@ -9,7 +9,7 @@
   document.addEventListener('DOMContentLoaded',()=>walk(document.documentElement));})();
 </script>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="build" content="20261127082310">
+<meta name="build" content="20261130181201">
 <script>/* site en ligne : si une version plus récente est publiée, la page se recharge une fois (le navigateur gardait l'ancienne jusqu'à 10 min) */
 (function(){try{if(!/github\.io$/.test(location.hostname))return;const cur=(document.querySelector('meta[name="build"]')||{}).content;
   fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/<meta name="build" content="([^"]+)"/);
@@ -844,8 +844,9 @@ function bloodSplat(bones,src,n){if(!bones||n<=0||(save.gfx&&save.gfx.decals===f
     m.position.copy(P);m.quaternion.setFromUnitVectors(_bsJ.set(0,0,1),_bsN);m.rotateZ(Math.random()*TAU);m.scale.setScalar(sz);m.renderOrder=3;scene.add(m);bo.attach(m);
     BSPL.push({m,t:0,L:8+Math.random()*4});
     if(BSPL.length>70){const o=BSPL.shift();if(o.m.parent)o.m.parent.remove(o.m);o.m.material.dispose();}}}
-function updBloodSplats(dt){for(let i=BSPL.length-1;i>=0;i--){const s=BSPL[i];s.t+=dt;const u=s.t/s.L;
-  if(u>.3){s.m.material.opacity=Math.max(0,1-(u-.3)/.7);if(s.m.parent&&Math.random()<dt*2.6){const wp=s.m.getWorldPosition(_bsA);emit(wp,_bsD.set((Math.random()-.5)*.3,.6+Math.random()*.5,(Math.random()-.5)*.3).clone(),1.1,.04,.26,0xf4f4f2,.32,-1,.6);}}   // il s'évapore
+function updBloodSplats(dt){let ev=1;   /* évaporation discrète : au plus un petit filet de vapeur par image pour tout le corps (avant : jusqu'à 180 bouffées par seconde, qui scintillaient) */
+  for(let i=BSPL.length-1;i>=0;i--){const s=BSPL[i];s.t+=dt;const u=s.t/s.L;
+  if(u>.3){s.m.material.opacity=Math.max(0,1-(u-.3)/.7);if(ev>0&&s.m.parent&&Math.random()<dt*.45){ev--;const wp=s.m.getWorldPosition(_bsA);emit(wp,_bsD.set((Math.random()-.5)*.2,.45+Math.random()*.35,(Math.random()-.5)*.2).clone(),.9,.03,.16,0xf4f4f2,.14,-1,.6);}}   // il s'évapore
   if(u>=1||!s.m.parent){if(s.m.parent)s.m.parent.remove(s.m);s.m.material.dispose();BSPL.splice(i,1);}}}
 function bloodCount(src,center,k,s){if(!center)return 0;const d=src.distanceTo(center),reach=3+1.4*(s||1);if(d>reach)return 0;return Math.round((2+11*k)*clamp(1.25-d/reach,.25,1));}
 function bloodOnMe(src,k,s){if(!vrm||!vrmBones.spine||state!=='play')return;bloodSplat(vrmBones,src,bloodCount(src,player.center,k,s));}
@@ -2826,7 +2827,9 @@ const GUARD_BOSS={croc:1,bete:1,agile:1,forgeron:1,assaillant:1};   /* boss qui 
    vitesse de course normale entre deux assauts, escalade à vitesse humaine. */
 const _crF=new V3();
 function crocTop(x,z){return titanFloor(x,z,1e4);}
-const CROC_GRAV=40;   /* le Croc bondit plus sec que les autres titans : mêmes trajectoires, plus rapides */
+const CROC_GRAV=58;   /* le Croc bondit bien plus sec que les autres titans : mêmes trajectoires, beaucoup plus rapides */
+/* le Croc frappe deux fois plus fort, trois fois enragé */
+function crocDmgK(t){return t&&t.type==='croc'&&!t.army?(t.enraged?3:2):1;}
 function crocLeap(t,x,z,yT,arc){const r=t.root.position,g=CROC_GRAV;let top=Math.max(r.y,yT);
   for(let i=1;i<10;i++){const f=i/10;top=Math.max(top,crocTop(lerp(r.x,x,f),lerp(r.z,z,f))+1.5);}   // passe par-dessus ce qui est entre lui et la cible
   top+=arc||2;if(top-r.y>32)return 0;
@@ -2869,14 +2872,14 @@ function crocAI(t,dt,dist){const r=t.root.position,p=player,pc=p.center,R=t.enra
     if(!s){c.st='orbit';c.T=1.2;}
     else{const dc=Math.hypot(s.x-r.x,s.z-r.z);
       if(dc<36&&s.y-r.y<29&&crocLeap(t,s.x,s.z,s.y,.8+dc*.03)){c.st='hop';t.cGoal={x:s.x,z:s.z,hold:true};return;}
-      t.cGoal={x:s.x,z:s.z,hold:false,sp:2};if(dc<4||c.T<=0){c.st='orbit';c.T=(.5+Math.random()*.7)*R;c.rad=14+Math.random()*7;}}}
+      t.cGoal={x:s.x,z:s.z,hold:false,sp:2.5};if(dc<4||c.T<=0){c.st='orbit';c.T=(.5+Math.random()*.7)*R;c.rad=14+Math.random()*7;}}}
   /* rôde : tourne autour du soldat en glissant vers son dos */
   if(c.st==='orbit'){const cf=camera.getWorldDirection(_crF),tx=r.x-p.pos.x,tz=r.z-p.pos.z,l=Math.hypot(tx,tz)||1,cl=Math.hypot(cf.x,cf.z)||1;
     const seen=(cf.x*tx+cf.z*tz)/l/cl>.35,a=Math.atan2(tx,tz),df=wrapA(Math.atan2(-cf.x,-cf.z)-a);if(Math.abs(df)>.45)c.dir=Math.sign(df);
     const ga=a+c.dir*.6,gx=p.pos.x+Math.sin(ga)*c.rad,gz=p.pos.z+Math.cos(ga)*c.rad;
-    if(dist>60)t.cGoal={x:pc.x,z:pc.z,hold:false,sp:1.9};
+    if(dist>60)t.cGoal={x:pc.x,z:pc.z,hold:false,sp:2.4};
     else if(high&&dist<44)t.cGoal={x:pc.x,z:pc.z,hold:true};   /* sur un toit : il reste perché et te guette, il ne descend pas en marchant */
-    else t.cGoal={x:gx,z:gz,hold:false,sp:Math.abs(df)<.45?1.3:1.7};
+    else t.cGoal={x:gx,z:gz,hold:false,sp:Math.abs(df)<.45?1.65:2.1};
     const hy=pc.y-r.y,can=dist<52&&dist>3&&hy<26&&c.cd<=0&&!grab,nh=c.nh||0;
     /* perché, il saute de toit en toit (0 à 2 fois) avant de plonger sur toi ; au sol, il cherche d'abord à remonter */
     const go=high?(nh>=(c.nhN||0)&&c.T<=0)||(!seen&&dist<40)||(dist<28&&c.T<=0)||c.T<-1.5:(c.T<=0&&dist<40&&c.cd4>0)||(!seen&&dist<16)||c.T<-3;
@@ -4072,10 +4075,11 @@ function chargeRelease(){const p=player,l=CHG.lv,full=CHG.full;chgCancel();if(!c
   let best=null,bd=1e9;const R=ST.range*(2.4+2.2*l);CHG_L=l;
   {const ad=aimDir(0,0,new V3());_chR.set(camera.position,ad);_chR.far=R+40;const h=_chR.intersectObjects(hookables,false).find(x=>shown(x.object));   /* la coupe chargée file vers ce que tu vises sur un titan (derrière un genou, une main…) */
     if(h&&h.object.userData.titan&&h.point.distanceTo(p.center)<R+3*h.object.userData.titan.s){best=h.point.clone();bd=0;}}
-  if(!best)for(const t of titans){if(t.state==='dead')continue;const np=t.nape.getWorldPosition(tA),d=np.distanceTo(p.center);if(d<R+2.5*t.s&&d<bd){bd=d;best=np.clone();}}   // sinon : la nuque la plus proche
+  let stopR=1.3;   /* l'élan s'arrête contre la peau du titan : on ne passe plus à travers son corps (la caméra s'y retrouvait, le soldat « disparaissait ») */
+  if(!best)for(const t of titans){if(t.state==='dead')continue;const np=t.nape.getWorldPosition(tA),d=np.distanceTo(p.center);if(d<R+2.5*t.s&&d<bd){bd=d;best=np.clone();stopR=1.3+.55*t.s*TITAN_VIS;}}   // sinon : la nuque la plus proche
   if(ORIG&&!ORIG.dead&&ORIG.nape){const np=ORIG.nape.getWorldPosition?ORIG.nape.getWorldPosition(tA):null;if(np){const d=np.distanceTo(p.center);if(d<R+6&&d<bd){bd=d;best=np.clone();}}}
   if(gameMode==='pvp'){const fe=PV.nearestEnemy(p.center,R+3);if(fe)best=fe.center.clone();}
-  if(best){tB.subVectors(best,p.center);const d=tB.length();tB.divideScalar(d||1);const mv=Math.min(3+5*l,Math.max(0,d-ST.range*.5));p.pos.addScaledVector(tB,mv);p.center.addScaledVector(tB,mv);p.vel.addScaledVector(tB,10+16*l);}
+  if(best){tB.subVectors(best,p.center);const d=tB.length();tB.divideScalar(d||1);const mv=Math.min(3+5*l,Math.max(0,d-Math.max(ST.range*.5,stopR)));p.pos.addScaledVector(tB,mv);p.center.addScaledVector(tB,mv);p.vel.addScaledVector(tB,10+16*l);if(gameMode!=='pvp')p.chgStop={pt:best.clone(),r:stopR,t:.6};}
   else p.vel.addScaledVector(aimDir(0,0,tB),5+8*l);
   if(p.gas>0)p.gas=Math.max(0,p.gas-(1+2*l)*ST.gasEff);
   const hit=bladeHit(ST.range*(1+.5*l),1+1.5*l+(full&&l>=1?.4:0),'charge');
@@ -4125,7 +4129,7 @@ function hurtPlayer(t,mult){
   if(NET&&NET.poss){NET.pHurt(t,mult);return;}   // l'hôte joue ce titan contre un coéquipier : le coup part chez lui
   if(NET&&NET.on&&NET.host&&!NET.deliver&&NET.debt>.05){NET.q.push({at:performance.now()+NET.debt*1000,m:{k:'self',t,mult}});return;}   // pendant un ralenti local, le coup arrive quand on le voit arriver
   const p=player;if(p.inv>0||state!=='play')return;
-  const dmg=Math.round(16*t.s*(1+.09*(effWave()-1))*(t.type==='abnormal'?1.2:1)*(t.cfg&&t.cfg.dmg||1)*(mult||1));
+  const dmg=Math.round(16*t.s*(1+.09*(effWave()-1))*(t.type==='abnormal'?1.2:1)*(t.cfg&&t.cfg.dmg||1)*(mult||1)*crocDmgK(t));
   p.hp-=modOn('fragile')?Math.max(dmg,p.hp+1):dmg;p.inv=1;p.lastHit=0;ACH.hitW=true;
   tA.set(p.pos.x-t.root.position.x,0,p.pos.z-t.root.position.z).normalize();
   p.vel.set(tA.x*26,10,tA.z*26);releaseAll();combo=1;
@@ -4493,7 +4497,7 @@ function updCamControl(rdt){
 
 /* ================= GAME STATE ================= */
 let state='menu',slowT=0,timeScale=1,shake=0,roll=0,camDist=6.5;
-function resetPlayer(){endGrab();sheathNow(false);const p=player;p.pos.set(0,0,30);p.vel.set(0,0,0);p.hp=ST.hpMax;p.gas=ST.gasMax;p.inv=1.5;combo=1;resetBottles();resupply();clearSpears();p.wall=null;p.landRoll=0;p.flipT=p.rollT=p.spinT=0;pTrick.rotation.set(0,0,0);pTrick.position.y=0;camTgt.copy(p.pos);for(const h of hooks)h.state='none';yaw=0;pitch=-.05;}
+function resetPlayer(){try{pgNewGame();}catch(e){}endGrab();sheathNow(false);const p=player;p.pos.set(0,0,30);p.vel.set(0,0,0);p.hp=ST.hpMax;p.gas=ST.gasMax;p.inv=1.5;combo=1;resetBottles();resupply();clearSpears();p.wall=null;p.landRoll=0;p.flipT=p.rollT=p.spinT=0;pTrick.rotation.set(0,0,0);pTrick.position.y=0;camTgt.copy(p.pos);for(const h of hooks)h.state='none';yaw=0;pitch=-.05;}
 function repairProfile(w){if(!(gameMode==='rpg'||gameMode==='normal')||!(w>1)||save.level>1||save.kills>0||save.xp>0)return;   // progression effacée par l'ancien bug de « Reprendre » : niveau estimé, points à répartir
   const lv=estLv(w);save.level=lv;save.points=lv-1;persist();setTimeout(()=>bigMsg('PROGRESSION RÉTABLIE','Niveau '+lv+' · '+(lv-1)+' points à répartir'+(gameMode==='rpg'?' et des points de technique':'')+' (Tab)'),3400);}
 function freshProfile(){const D=PROF_DEF();for(const k of PROF_KEYS)save[k]=JSON.parse(JSON.stringify(D[k]));if(gameMode==='final'){save.level=100;save.points=100;}if(gameMode==='pvp'){save.level=10;save.points=10;}if(gameMode==='train'){save.level=TRN.cfg.lv;save.points=TRN.cfg.lv;}save.weapon='blade';persist();}
@@ -4696,7 +4700,7 @@ function renderMenu(){
       h+='</div><p class="note">Pour la caméra « 1re personne » (touche 4). La coupe choisie vaut aussi en 3e personne.</p>';}
     h+=grp('Son');
     {const fv=Math.round(fxVolK()*100),mv=Math.round(musVolK()*100);h+=sub('Volume')+`<label for="g_fxVol">Effets sonores <input id="g_fxVol" type="range" min="0" max="100" step="5" value="${fv}"> <b id="g_fxVolV">${fv} %</b></label>`+`<label for="g_musVol">Musique <input id="g_musVol" type="range" min="0" max="100" step="5" value="${mv}"> <b id="g_musVolV">${mv} %</b></label>`+`<label for="g_sndStyle">Bruitages <select id="g_sndStyle"><option value="classic"${odmOn()?'':' selected'}>Classiques</option><option value="real"${odmOn()?' selected':''}>Réalistes (expérimental)</option></select></label> <button type="button" id="g_sndAdm" style="margin-left:6px">Réglages des bruitages…</button></div>`;}
-    {const rv=Math.round(rainVolK()*100);const tv=Math.round(thunderVolK()*100);h+=sub('Ambiance')+`<label for="g_rainVol">Volume de la pluie <input id="g_rainVol" type="range" min="0" max="100" step="5" value="${rv}"> <b id="g_rainVolV">${rv} %</b></label>`+`<label for="g_thunderVol">Volume du tonnerre <input id="g_thunderVol" type="range" min="0" max="100" step="5" value="${tv}"> <b id="g_thunderVolV">${tv} %</b></label></div>`;}
+    {const rv=Math.round(rainVolK()*100);const tv=Math.round(thunderVolK()*100);h+=sub('Ambiance')+`<label for="g_rainVol">Volume de la pluie <input id="g_rainVol" type="range" min="0" max="100" step="5" value="${rv}"> <b id="g_rainVolV">${rv} %</b></label>`+`<label for="g_thunderVol">Volume du tonnerre <input id="g_thunderVol" type="range" min="0" max="100" step="5" value="${tv}"> <b id="g_thunderVolV">${tv} %</b></label>`+(()=>{const wv=Math.round(sndCat('vent')*100),wk=Math.round(windSpdK()*100);return `<label for="g_windVol">Volume du vent <input id="g_windVol" type="range" min="0" max="150" step="5" value="${wv}"> <b id="g_windVolV">${wv} %</b></label><label for="g_windSpd">Le vent monte avec la vitesse <input id="g_windSpd" type="range" min="0" max="150" step="5" value="${wk}"> <b id="g_windSpdV">${wk} %</b></label>`;})()+`</div>`;}
   }else{
     h+='<div class="sect">Commandes</div><div class="ctltab">'+CONTROLS.map(([k,v])=>`<div><kbd>${k}</kbd><span>${v}</span></div>`).join('')+'</div>';
   }
@@ -4721,6 +4725,8 @@ function fpSet(el){const k=el.id.slice(3),O=save.gfx.fp||(save.gfx.fp=FP_DEF());
   const v=$('fpv_'+k);if(v)v.textContent=el.value+(k==='fov'?'°':k==='shDist'?' m':' %');persist();}
 $('menuBody').addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('fp_')){fpSet(e.target);return;}
   if(e.target.id==='g_fxVol'||e.target.id==='g_musVol'){const k=e.target.id==='g_fxVol'?'fxVol':'musVol';save.gfx[k]=+e.target.value/100;const b=$(e.target.id+'V');if(b)b.textContent=e.target.value+' %';applyVolumes();persist();return;}   /* volumes des effets et de la musique */if(e.target.id==='g_thunderVol'){save.gfx.thunderVol=+e.target.value/100;const b=$('g_thunderVolV');if(b)b.textContent=e.target.value+' %';persist();return;}
+  if(e.target.id==='g_windVol'){sndMap().c.vent=+e.target.value/100;const b=$('g_windVolV');if(b)b.textContent=e.target.value+' %';persist();sndApply();return;}
+  if(e.target.id==='g_windSpd'){sndMap().windSpd=+e.target.value/100;const b=$('g_windSpdV');if(b)b.textContent=e.target.value+' %';persist();return;}
   if(e.target.id==='g_rainVol'){save.gfx.rainVol=+e.target.value/100;const b=$('g_rainVolV');if(b)b.textContent=e.target.value+' %';if(WX.rainG&&sfx.ctx)WX.rainG.gain.setTargetAtTime(WX.on?rainVol(WX.st):0,sfx.ctx.currentTime,.15);persist();return;}if(e.target.id==='sens'){save.sens=+e.target.value;persist();}if(e.target.id==='follow'){save.follow=+e.target.value;persist();}});
 $('menuBody').addEventListener('change',e=>{const id=e.target.id,g=save.gfx;if(id&&id.startsWith('fp_')){fpSet(e.target);return;}
   if(id==='aimA'){save.aimAssist=e.target.checked;persist();return;}
@@ -4804,6 +4810,7 @@ function updPlayer(dt,rdt){
    if(vy0<0)p.vel.y=vy0<-30?lerp(vy0,-30,1-Math.exp(-2.5*dt)):vy0;}
   // intégration
   vPrev.copy(p.vel);const wasG=p.grounded;p.grounded=false;wallHit=false;
+  if(p.chgStop){const S=p.chgStop;S.t-=dt;if(S.t<=0)p.chgStop=null;else{tB.subVectors(S.pt,p.center);const d=tB.length();if(d<S.r+p.vel.length()*dt*1.5){tB.divideScalar(d||1);const vn=p.vel.dot(tB);if(vn>0)p.vel.addScaledVector(tB,-vn);}}}
   for(let i=0;i<3;i++){
     p.pos.addScaledVector(p.vel,dt/3);ptlCross(p);   /* v105 : portails */
     {const gy=groundY(p.pos.x,p.pos.z);if(p.pos.y<=gy){p.pos.y=gy;if(p.vel.y<0)p.vel.y=0;p.grounded=true;}}
@@ -4853,7 +4860,7 @@ function updPlayer(dt,rdt){
   orient(dt);animPlayer(dt);syncVRM(dt);
   pModel.updateMatrixWorld();
   pModel.visible=!(p.inv>0&&Math.floor(p.inv*20)%2===0&&p.lastHit<1);
-  if(sfx.ctx){const ct=sfx.ctx.currentTime;sfx.set(sfx.gasG,p.boosting?.3:att>0?.07:0);sfx.set(sfx.windG,clamp((spd-8)/45,0,1)*.55);sfx.windF.frequency.setTargetAtTime(300+spd*22,ct,.15);sfx.set(sfx.reelG,att>0&&p.gas>0?.07:0);sfx.reelO.frequency.setTargetAtTime(900+spd*30,ct,.1);}
+  if(sfx.ctx){const ct=sfx.ctx.currentTime;sfx.set(sfx.gasG,p.boosting?.3:att>0?.07:0);sfx.set(sfx.windG,windLevel(spd));sfx.windF.frequency.setTargetAtTime(300+spd*22,ct,.15);sfx.set(sfx.reelG,att>0&&p.gas>0?.07:0);sfx.reelO.frequency.setTargetAtTime(900+spd*30,ct,.1);}
 }
 function updTitans(dt){
   updBossFx(dt);updPieces(dt);
@@ -5718,7 +5725,7 @@ function endGrab(){if(NET&&NET.poss){const g=grab;grab=null;if(g&&g.t.state==='g
   if(g&&g.t.state==='grab'){g.t.state='walk';g.t.atkCd=2;}return g;}
 function releaseGrab(){if(NET&&NET.poss){const g=endGrab();if(g)NET.toP(NET.poss,{k:'relP'});return;}const g=endGrab();if(!g)return;const p=player;p.vel.set(0,-2,0);p.inv=Math.max(p.inv,.8);}
 function biteGrab(){if(NET&&NET.poss){const g=endGrab();if(g)NET.toP(NET.poss,{k:'biteP'});return;}const g=endGrab();if(!g)return;const p=player,t=g.t;
-  const dmg=Math.round(ST.hpMax*GRAB_CFG.biteFrac+GRAB_CFG.biteFlat);p.hp-=dmg;p.inv=1.4;p.lastHit=0;
+  const dmg=Math.round((ST.hpMax*GRAB_CFG.biteFrac+GRAB_CFG.biteFlat)*crocDmgK(t));p.hp-=dmg;p.inv=1.4;p.lastHit=0;
   sndK('blessure',()=>sfx.hurt());sndK('morsure',()=>sfx.stomp(.6));shake=1.6;bloodBurst(p.center,22,.8);popNum(p.center,'-'+dmg,'hurt');
   $('flash').style.transition='none';$('flash').style.opacity=.7;requestAnimationFrame(()=>{$('flash').style.transition='opacity .8s';$('flash').style.opacity=0;});
   const f=tA.set(Math.sin(t.root.rotation.y),0,Math.cos(t.root.rotation.y));p.vel.set(f.x*14,4,f.z*14);combo=1;
@@ -8112,8 +8119,11 @@ const fpsMeter={n:0,t:0,v:0,el:null,next:0,f:0};
 // résolution dynamique : sous le seuil choisi, la résolution baisse un peu (jusqu'à 60 %) le temps que ça passe, puis remonte
 const DYN={k:1,lowT:0};
 function dynRes(fps){const g=save.gfx;if(!g)return;const T=g.dyn===undefined?30:+g.dyn,tg=Math.max(20,T),lo=fps<20?.45:.6;let k=DYN.k;   /* toujours au moins 20 images/s, même désactivée */
-  if(state!=='play'){k=1;}else if(fps<tg&&k>lo){k=Math.max(lo,k-(fps<tg*.75?.15:.08));}else if(fps>tg*1.35&&k<1){k=Math.min(1,k+.05);}
-  if(k!==DYN.k){DYN.k=k;renderer.setPixelRatio(g.pr*k);renderer.setSize(innerWidth,innerHeight);}}
+  /* chaque changement de résolution recrée les images de rendu (antialiasing, flou, lueur) : un à-coup. On ne change donc qu'au plus toutes les 2,5 s,
+     et on ne remonte qu'après 3 mesures de suite confortables (avant : jusqu'à 2 changements par seconde, en dents de scie) */
+  const now=performance.now();if(fps>tg*1.35)DYN.up=(DYN.up||0)+1;else DYN.up=0;
+  if(state!=='play'){k=1;}else if(now-(DYN.t||0)<2500)return;else if(fps<tg&&k>lo){k=Math.max(lo,k-(fps<tg*.75?.15:.08));}else if(DYN.up>=3&&k<1){k=Math.min(1,k+.05);DYN.up=0;}
+  if(k!==DYN.k){DYN.k=k;DYN.t=now;renderer.setPixelRatio(g.pr*k);renderer.setSize(innerWidth,innerHeight);}}
 function loop(now){
   requestAnimationFrame(loop);
   {const cap=save.gfx?(save.gfx.fps===undefined?60:+save.gfx.fps):60;if(cap>0){const iv=1000/cap;if(now<fpsMeter.next-1)return;fpsMeter.next=Math.max(fpsMeter.next+iv,now-iv*.5);}}   // limite d'images par seconde (réglage Graphismes)
@@ -8255,12 +8265,12 @@ function ptlRender(rdt){if(!PTL.list.length)return;const now=performance.now()/1
 function egWorld(on){if(!EG.wl){if(on)return;EG.wl=scene.children.filter(o=>{if(o===EG.pk||(EGH&&o===EGH.g)||o.isLight||o.isCamera||o===skyDome||!o.visible)return false;if(o.isInstancedMesh)return true;if(o.isMesh&&o.geometry){if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();return o.geometry.boundingSphere.radius*Math.max(o.scale.x,o.scale.y,o.scale.z)>25;}return false;});}
   if(EG.wOn===on)return;EG.wOn=on;for(const o of EG.wl)o.visible=on;}
 /* ===================== BRUITAGES RÉALISTES (v105) =====================
-   Une bibliothèque de 153 sons découpés et nettoyés (son/snd_lib.wav) : deux scènes de l'équipement calées sur leurs vidéos (ville, forêt d'entraînement),
+   Une bibliothèque de 154 sons découpés et nettoyés (son/snd_lib.wav) : deux scènes de l'équipement calées sur leurs vidéos (ville, forêt d'entraînement),
    une petite animation, des coupes de sabre, des pas, courses, voix et chocs de titans, des bêlements. Chaque action du jeu joue jusqu'à 3 sons superposés,
    chacun avec son volume, choisis librement dans le menu « Réglages des bruitages » (Options > Son) parmi ces sons, des variantes tirées au hasard
    et les bruitages classiques (synthétiques). « Son classique » = le bruitage d'origine de l'action. */
 const SND={buf:null,ld:false,last:{},lt:{},stepT:0,stepN:0,loops:{},syn:{},
-  idx:{"u_retract":[0,1.65],"u_retract_var":[1.69,1.43],"u_vol":[3.16,1.8547],"odm_fire":[5.0547,0.58],"odm_draw":[5.6747,0.45],"odm_gas":[6.1647,0.96],"odm_brake":[7.1647,0.83],"odm_gasburst":[8.0347,0.73],"odm_spin":[8.8047,0.53],"odm_cut1":[9.3747,0.48],"odm_cut2":[9.8947,0.43],"odm_cut3":[10.3647,0.48],"odm_bite":[10.8847,0.58],"odm_tumble":[11.5047,0.38],"odm_crash":[11.9247,1.33],"odm_wire":[13.2947,0.53],"odm_pas_toit":[13.8647,0.65],"odm_elan":[14.5547,0.78],"odm_coupe_air":[15.3747,0.63],"odm_saisie":[16.0447,0.45],"odm_choc_toit":[16.5347,0.93],"odm_coupe_longue":[17.5047,1.63],"odm_envol":[19.1747,1.23],"odm_vrille_jambe":[20.4447,1.33],"odm_ancre_mur":[21.8147,0.63],"odm_vol_rue":[22.4847,1.43],"odm_eclat_lame":[23.9547,0.73],"odm_debris":[24.7247,1.43],"odm_coup_titan":[26.1947,1.03],"odm_eboulement":[27.2647,1.43],"odm_rafale":[28.7347,1.53],"odm_coupe4":[30.3047,0.93],"odm_coupe5":[31.2747,0.93],"odm_coupe6":[32.2447,0.83],"odm_glissade":[33.1147,1.43],"p2_galop":[34.5847,2.43],"p2_envol1":[37.0547,1.03],"p2_envol2":[38.1247,0.58],"p2_envol3":[38.7447,0.78],"p2_lancement":[39.5647,1.48],"p2_gaz_vol":[41.0847,2.91],"p2_sifflement":[44.0347,0.91],"p2_passage1":[44.9847,0.65],"p2_tok1":[45.6747,0.53],"p2_coupe_bois1":[46.2447,1.03],"p2_tok2":[47.3147,0.48],"p2_coupe_bois2":[47.8347,0.78],"p2_jet1":[48.6547,1.08],"p2_swish1":[49.7747,0.68],"p2_gaz_long":[50.4947,2.91],"p2_tok3":[53.4447,0.53],"p2_tok4":[54.0147,0.53],"p2_tok5":[54.5847,0.53],"p2_jet2":[55.1547,0.55],"p2_swish2":[55.7447,0.73],"p2_coupe_bois3":[56.5147,0.73],"p2_passage2":[57.2847,0.78],"p2_coupe_bois4":[58.1047,1.08],"p2_swish3":[59.2247,0.63],"p2_coupe_seche":[59.8947,0.25],"p2_vent_vol":[60.1847,2.91],"p2_jet3":[63.1347,1.23],"an_tir1":[64.4047,0.73],"an_elan1":[65.1747,0.63],"an_vrille":[65.8447,0.93],"an_tir2":[66.8147,0.68],"an_elan2":[67.5347,0.63],"an_tir3":[68.2047,0.63],"an_rappel":[68.8747,0.88],"sl_hit1":[69.7947,0.65],"sl_ring":[70.4847,1.03],"sl_clink":[71.5547,0.48],"sl_hit2":[72.0747,0.73],"sl_hit3":[72.8447,0.73],"sl_hit4":[73.6147,0.44],"sl_big":[74.0947,1.03],"sl_heavy":[75.1647,0.93],"sl_whoosh1":[76.1347,0.68],"sl_whoosh2":[76.8547,0.93],"sl_x":[77.8247,0.88],"st1":[78.7447,0.93],"st2":[79.7147,0.93],"st3":[80.6847,0.93],"st4":[81.6547,0.93],"stBig1":[82.6247,1.43],"stBig2":[84.0947,1.43],"stBig3":[85.5647,0.98],"rn1":[86.5847,0.53],"rn2":[87.1547,0.51],"rn3":[87.7047,0.51],"rn4":[88.2547,0.51],"rn5":[88.8047,0.51],"rn6":[89.3547,0.51],"rn7":[89.9047,0.33],"rn8":[90.2747,0.38],"gr1":[90.6947,0.88],"gr2":[91.6147,1.68],"gr3":[93.3347,3.83],"gr4":[97.2047,4.03],"gr5":[101.2747,3.03],"gr6":[104.3447,3.03],"gr7":[107.4147,1.65],"gr8":[109.1047,1.01],"im1":[110.1547,1.43],"im2":[111.6247,1.03],"im3":[112.6947,1.13],"im4":[113.8647,1.83],"im5":[115.7347,1.63],"im6":[117.4047,1.2],"im7":[118.6447,0.95],"im8":[119.6347,1.25],"mv1":[120.9247,1.23],"mv2":[122.1947,1.21],"mv3":[123.4447,0.67],"mv4":[124.1547,0.93],"mv5":[125.1247,0.85],"choc1":[126.0147,0.34],"choc2":[126.3947,0.4],"choc3":[126.8347,0.35],"choc4":[127.2247,0.28],"choc5":[127.5447,0.41],"cr1":[127.9947,0.4],"cr2":[128.4347,0.43],"co1":[128.9047,1.53],"co2":[130.4747,0.98],"co3":[131.4947,0.99],"co4":[132.5247,1.2],"co5":[133.7647,0.94],"co6":[134.7447,0.49],"co7":[135.2747,0.59],"co8":[135.9047,0.65],"co9":[136.5947,1.53],"co10":[138.1647,0.87],"b_m1":[139.0747,0.28],"b_m2":[139.3947,0.29],"b_m3":[139.7247,0.35],"b_m4":[140.1147,0.37],"b_m5":[140.5247,0.19],"b_n1":[140.7547,0.39],"b_n2":[141.1847,0.61],"b_n3":[141.8347,0.81],"b_n4":[142.6847,0.66],"b_n5":[143.3847,0.65],"b_n6":[144.0747,0.63],"b_n7":[144.7447,0.63],"b_n8":[145.4147,1.08],"b_n9":[146.5347,0.77],"b_a1":[147.3447,0.85],"b_a2":[148.2347,1.65],"b_a3":[149.9247,1.83],"b_a4":[151.7947,1.73],"b_a5":[153.5647,1.38],"b_a6":[154.9847,1.88]},
+  idx:{"u_retract":[0,1.65],"u_retract_var":[1.69,1.43],"u_vol":[3.16,1.8547],"odm_fire":[5.0547,0.58],"odm_draw":[5.6747,0.45],"odm_gas":[6.1647,0.96],"odm_brake":[7.1647,0.83],"odm_gasburst":[8.0347,0.73],"odm_spin":[8.8047,0.53],"odm_cut1":[9.3747,0.48],"odm_cut2":[9.8947,0.43],"odm_cut3":[10.3647,0.48],"odm_bite":[10.8847,0.58],"odm_tumble":[11.5047,0.38],"odm_crash":[11.9247,1.33],"odm_wire":[13.2947,0.53],"odm_pas_toit":[13.8647,0.65],"odm_elan":[14.5547,0.78],"odm_coupe_air":[15.3747,0.63],"odm_saisie":[16.0447,0.45],"odm_choc_toit":[16.5347,0.93],"odm_coupe_longue":[17.5047,1.63],"odm_envol":[19.1747,1.23],"odm_vrille_jambe":[20.4447,1.33],"odm_ancre_mur":[21.8147,0.63],"odm_vol_rue":[22.4847,1.43],"odm_eclat_lame":[23.9547,0.73],"odm_debris":[24.7247,1.43],"odm_coup_titan":[26.1947,1.03],"odm_eboulement":[27.2647,1.43],"odm_rafale":[28.7347,1.53],"odm_coupe4":[30.3047,0.93],"odm_coupe5":[31.2747,0.93],"odm_coupe6":[32.2447,0.83],"odm_glissade":[33.1147,1.43],"p2_galop":[34.5847,2.43],"p2_envol1":[37.0547,1.03],"p2_envol2":[38.1247,0.58],"p2_envol3":[38.7447,0.78],"p2_lancement":[39.5647,1.48],"p2_gaz_vol":[41.0847,2.91],"p2_sifflement":[44.0347,0.91],"p2_passage1":[44.9847,0.65],"p2_tok1":[45.6747,0.53],"p2_coupe_bois1":[46.2447,1.03],"p2_tok2":[47.3147,0.48],"p2_coupe_bois2":[47.8347,0.78],"p2_jet1":[48.6547,1.08],"p2_swish1":[49.7747,0.68],"p2_gaz_long":[50.4947,2.91],"p2_tok3":[53.4447,0.53],"p2_tok4":[54.0147,0.53],"p2_tok5":[54.5847,0.53],"p2_jet2":[55.1547,0.55],"p2_swish2":[55.7447,0.73],"p2_coupe_bois3":[56.5147,0.73],"p2_passage2":[57.2847,0.78],"p2_coupe_bois4":[58.1047,1.08],"p2_swish3":[59.2247,0.63],"p2_coupe_seche":[59.8947,0.25],"p2_vent_vol":[60.1847,2.91],"p2_jet3":[63.1347,1.23],"an_tir1":[64.4047,0.73],"an_elan1":[65.1747,0.63],"an_vrille":[65.8447,0.93],"an_tir2":[66.8147,0.68],"an_elan2":[67.5347,0.63],"an_tir3":[68.2047,0.63],"an_rappel":[68.8747,0.88],"sl_hit1":[69.7947,0.65],"sl_ring":[70.4847,1.03],"sl_clink":[71.5547,0.48],"sl_hit2":[72.0747,0.73],"sl_hit3":[72.8447,0.73],"sl_hit4":[73.6147,0.44],"sl_big":[74.0947,1.03],"sl_heavy":[75.1647,0.93],"sl_whoosh1":[76.1347,0.68],"sl_whoosh2":[76.8547,0.93],"sl_x":[77.8247,0.88],"st1":[78.7447,0.93],"st2":[79.7147,0.93],"st3":[80.6847,0.93],"st4":[81.6547,0.93],"stBig1":[82.6247,1.43],"stBig2":[84.0947,1.43],"stBig3":[85.5647,0.98],"rn1":[86.5847,0.53],"rn2":[87.1547,0.51],"rn3":[87.7047,0.51],"rn4":[88.2547,0.51],"rn5":[88.8047,0.51],"rn6":[89.3547,0.51],"rn7":[89.9047,0.33],"rn8":[90.2747,0.38],"gr1":[90.6947,0.88],"gr2":[91.6147,1.68],"gr3":[93.3347,3.83],"gr4":[97.2047,4.03],"gr5":[101.2747,3.03],"gr6":[104.3447,3.03],"gr7":[107.4147,1.65],"gr8":[109.1047,1.01],"im1":[110.1547,1.43],"im2":[111.6247,1.03],"im3":[112.6947,1.13],"im4":[113.8647,1.83],"im5":[115.7347,1.63],"im6":[117.4047,1.2],"im7":[118.6447,0.95],"im8":[119.6347,1.25],"mv1":[120.9247,1.23],"mv2":[122.1947,1.21],"mv3":[123.4447,0.67],"mv4":[124.1547,0.93],"mv5":[125.1247,0.85],"choc1":[126.0147,0.34],"choc2":[126.3947,0.4],"choc3":[126.8347,0.35],"choc4":[127.2247,0.28],"choc5":[127.5447,0.41],"cr1":[127.9947,0.4],"cr2":[128.4347,0.43],"co1":[128.9047,1.53],"co2":[130.4747,0.98],"co3":[131.4947,0.99],"co4":[132.5247,1.2],"co5":[133.7647,0.94],"co6":[134.7447,0.49],"co7":[135.2747,0.59],"co8":[135.9047,0.65],"co9":[136.5947,1.53],"co10":[138.1647,0.87],"b_m1":[139.0747,0.28],"b_m2":[139.3947,0.29],"b_m3":[139.7247,0.35],"b_m4":[140.1147,0.37],"b_m5":[140.5247,0.19],"b_n1":[140.7547,0.39],"b_n2":[141.1847,0.61],"b_n3":[141.8347,0.81],"b_n4":[142.6847,0.66],"b_n5":[143.3847,0.65],"b_n6":[144.0747,0.63],"b_n7":[144.7447,0.63],"b_n8":[145.4147,1.08],"b_n9":[146.5347,0.77],"b_a1":[147.3447,0.85],"b_a2":[148.2347,1.65],"b_a3":[149.9247,1.83],"b_a4":[151.7947,1.73],"b_a5":[153.5647,1.38],"b_a6":[154.9847,1.88],"u_retract_var2":[156.9047,1.11]},
   fam:[['u_','Mes sons (FL Studio)'],['odm_','Équipement : scène de la ville'],['p2_','Équipement : scène de la forêt'],['an_','Équipement : petite animation'],['sl_','Lames (sabres)'],['stBig','Titans : pas lourds'],['st','Titans : pas'],['rn','Titans : course'],['gr','Titans : voix'],['im','Titans : impacts lourds'],['mv','Titans : mouvements'],['choc','Titans : chocs'],['cr','Titans : chocs'],['co','Titans : coups'],['b_','Chèvres']],
   groups:{coupes:['sl_hit1','sl_hit2','sl_hit3','sl_hit4','sl_x'],coupes_scene:['odm_cut1','odm_cut2','odm_cut3','odm_coupe4','odm_coupe5','odm_coupe6'],coupes_bois:['p2_coupe_bois1','p2_coupe_bois2','p2_coupe_bois3','p2_coupe_bois4','p2_coupe_seche'],
     souffles:['sl_whoosh1','sl_whoosh2','p2_swish1','p2_swish2','p2_swish3','odm_coupe_air'],ancres:['p2_tok1','p2_tok2','p2_tok3','p2_tok4','p2_tok5','odm_ancre_mur'],tirs:['odm_fire','an_tir1','an_tir2','an_tir3'],
@@ -8272,7 +8282,7 @@ const SND={buf:null,ld:false,last:{},lt:{},stepT:0,stepN:0,loops:{},syn:{},
   gname:{coupes:'coupes de sabre',coupes_scene:'coupes (scène de la ville)',coupes_bois:'coupes dans le bois (forêt)',souffles:'lames qui fendent l\'air',ancres:'ancres qui se plantent',tirs:'tirs de grappin',jets:'jets de gaz',passages:'soldats qui passent en volant',
     pas:'pas de titan',course:'course de titan',pas_lourds:'pas lourds',impacts:'impacts lourds',chocs:'chocs sourds',coups:'coups de titan',mouvements:'mouvements de titan',grognements:'grognements',gemissements:'gémissements de titan',destructions:'destructions',
     beles_doux:'bêlements doux',beles:'bêlements',beles_furieux:'bêlements furieux'},
-  cname:{u_retract:'grappin qui se rétracte',u_retract_var:'grappin qui se rétracte (variante)',u_vol:'grappin pendant le vol',odm_fire:'tir d\'ancre',odm_draw:'lame dégainée',odm_gas:'gaz continu (boucle)',odm_brake:'freinage au gaz',odm_gasburst:'jet de gaz',odm_spin:'vrille de lames',odm_cut1:'coupe 1',odm_cut2:'coupe 2',odm_cut3:'coupe 3',
+  cname:{u_retract:'grappin qui se rétracte',u_retract_var:'grappin qui se rétracte (variante)',u_vol:'grappin pendant le vol',u_retract_var2:'grappin qui se rétracte (variante 2)',odm_fire:'tir d\'ancre',odm_draw:'lame dégainée',odm_gas:'gaz continu (boucle)',odm_brake:'freinage au gaz',odm_gasburst:'jet de gaz',odm_spin:'vrille de lames',odm_cut1:'coupe 1',odm_cut2:'coupe 2',odm_cut3:'coupe 3',
     odm_bite:'morsure de titan',odm_tumble:'chute sur des tuiles',odm_crash:'bâtiment détruit',odm_wire:'câble tendu',odm_pas_toit:'course sur un toit',odm_elan:'élan au gaz',odm_coupe_air:'lame qui fend l\'air',odm_saisie:'main de titan qui attrape',
     odm_choc_toit:'choc sur un toit',odm_coupe_longue:'longue entaille (avec gaz)',odm_envol:'envol, lames qui brillent',odm_vrille_jambe:'vrille autour d\'une jambe',odm_ancre_mur:'ancre dans un mur',odm_vol_rue:'vol entre les maisons',odm_eclat_lame:'éclat de lame',
     odm_debris:'débris qui retombent',odm_coup_titan:'coup de titan',odm_eboulement:'éboulement',odm_rafale:'rafale de vol',odm_coupe4:'coupe 4',odm_coupe5:'coupe 5',odm_coupe6:'coupe 6',odm_glissade:'atterrissage en glissade',
@@ -8402,6 +8412,9 @@ function sndMap(){const g=save.gfx||(save.gfx={});if(!g.sndMap)g.sndMap={a:{},c:
 /* réglage d'une action : volume, 3 sons [son, volume], variations (sons tirés au hasard et légère variation de hauteur) */
 function sndCfg(k){const d=SND_A[k];if(!d)return null;const m=sndMap().a[k]||{},D=SND_DEF.a[k]||{};let L;if(m.L)L=m.L.map(x=>x.slice());else{L=(D.L||d[4]).map(x=>x.slice());if(m.A)L[0]=m.A.slice();if(m.B)L[1]=m.B.slice();}
   while(L.length<3)L.push(['none',.6]);return{k,cat:d[2],loop:!!d[5],v:m.v!==undefined?m.v:D.v!==undefined?D.v:1,L:L.slice(0,3),vr:m.vr!==undefined?!!m.vr:D.vr!==undefined?!!D.vr:true};}
+/* vent : son volume (catégorie « Vent ») et sa montée avec la vitesse sont deux réglages séparés ; 100 % = comportement d'origine, 0 % = vent constant */
+const windSpdK=()=>{const m=sndMap();return m.windSpd!==undefined?m.windSpd:1;};
+function windLevel(spd){const s=clamp((spd-8)/45,0,1),k=windSpdK(),base=.18;return .55*Math.max(0,k<=1?base+(s-base)*k:s*k);}
 const sndCat=c=>{const m=sndMap().c;return m[c]!==undefined?m[c]:SND_DEF.c[c]!==undefined?SND_DEF.c[c]:(SND_CATDEF[c]!==undefined?SND_CATDEF[c]:1);};
 const sndNeed=()=>odmOn()||GT.on||EG.in;
 function sndLoad(){if(SND.ld||!sfx.ctx)return;SND.ld=true;const x=new XMLHttpRequest();x.open('GET','son/snd_lib.wav');x.responseType='arraybuffer';x.onload=()=>{try{sfx.ctx.decodeAudioData(x.response,b=>{SND.buf=b;sndApply();},()=>{});}catch(e){}};x.send();}
@@ -8463,7 +8476,9 @@ function sndMeadowTick(dt){if(!EG.in||EG.zone!=='m'||!EG.goats.length)return;SND
 function sndHookTick(){for(const h of hooks){const s=h.state,p=h._ss;if(s===p)continue;h._ss=s;if(p===undefined)continue;const now=performance.now();
   if(s==='back'&&(p==='att'||p==='fly'||p==='miss')){if(p==='miss')sndK('grappin_rate',null);if(now-(SND.lt.cr||0)>70){SND.lt.cr=now;sndK('cable_retour',SND_CLS.zip[1]);}}
   else if(s==='none'&&p==='back'&&now-(SND.lt.cl||0)>70){SND.lt.cl=now;sndK('grappin_range',SND_CLS.lock[1]);}}}
-function sndTick(dt){sndHookTick();sndMeadowTick(dt);sndOrigTick(dt);}
+function sndTick(dt){if(!SND.wired&&sfx.ctx)sndApply();sndHookTick();sndMeadowTick(dt);sndOrigTick(dt);}
+/* enragé, le Croc reste immobilisé deux fois moins longtemps (yeux, tendons, chute, étourdissement) */
+{const _u=Titan.prototype.update;Titan.prototype.update=function(dt){if(this.type==='croc'&&this.enraged&&this.state!=='dead'){for(const k of ['blindT','stagger','fallT'])if(this[k]>0)this[k]=Math.max(0,this[k]-dt);if(this.tend)for(let i=0;i<2;i++)if(this.tend[i]>0)this.tend[i]=Math.max(0,this.tend[i]-dt);}return _u.call(this,dt);};}
 {const _tu2=Titan.prototype.update;Titan.prototype.update=function(dt){_tu2.call(this,dt);try{if(this.gt)sndGoatTick(this,dt);else sndTitanTick(this,dt);}catch(e){}};}
 /* ----- menu « Réglages des bruitages » : chaque action, ses trois sons et leurs volumes, variations ; volumes par catégorie ----- */
 function sndOptHtml(){if(SND.optH)return SND.optH;let h='<option value="synth">Son classique de l\'action</option><option value="none">Aucun</option><optgroup label="Variantes (un son différent à chaque fois)">';
@@ -8562,6 +8577,8 @@ function pgFire(){if(state!=='play')return;const col=PG.next,C=col?0x2f8dff:0xff
   ptlDel(PG.p[col]);const N=ptlNew({P,n,up,a,b,col:C,gun:true,grow:true,parent:EG.in&&EG.pk?EG.pk:scene});PG.p[col]=N;if(oth)ptlLink(N,oth);
   PG.next=1-col;if(!pgSnd('op'+(1+Math.floor(Math.random()*4)),.75)){sfx.tone(700,1500,.14,.16,'sine');sfx.burst(2600,.12,.14,'bandpass',2);}for(let i=0;i<16;i++)emit(P.clone().addScaledVector(n,.1),rv(3).clone().addScaledVector(n,2),.5,.15,.5,C,.9);}
 function pgBeam(a,b,c){const g=new THREE.BufferGeometry().setFromPoints([a,b]),m=new THREE.LineBasicMaterial({color:c,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}),l=new THREE.Line(g,m);l.frustumCulled=false;scene.add(l);EG.tr.push({l,t:.16});}
+/* nouvelle partie : les portails se referment (sinon on pouvait réapparaître au-dessus d'un portail et tomber sans fin) et le portal gun est perdu : il faut retourner le chercher */
+function pgNewGame(){for(let i=0;i<2;i++)if(PG.p[i]){ptlDel(PG.p[i]);PG.p[i]=null;}PG.next=0;for(const h of hooks)h.via=null;if(save.pgun||save.weapon==='pgun'){save.pgun=false;if(save.weapon==='pgun')save.weapon='blade';persist();}}
 function pgClose(){let any=false;for(let i=0;i<2;i++){if(PG.p[i]){ptlDel(PG.p[i]);PG.p[i]=null;any=true;}}PG.next=0;if(any){if(!pgSnd('close',.8))sfx.tone(900,140,.35,.14,'sine');toast('Portails refermés');}}
 /* ================= LA POCHE : prairie et salles de test ================= */
 function egBuildPocket(){if(EG.built)return;EG.built=true;const pk=new THREE.Group();pk.visible=false;scene.add(pk);EG.pk=pk;

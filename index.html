@@ -9,7 +9,7 @@
   document.addEventListener('DOMContentLoaded',()=>walk(document.documentElement));})();
 </script>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="build" content="20261130181201">
+<meta name="build" content="20261201134012">
 <script>/* site en ligne : si une version plus récente est publiée, la page se recharge une fois (le navigateur gardait l'ancienne jusqu'à 10 min) */
 (function(){try{if(!/github\.io$/.test(location.hostname))return;const cur=(document.querySelector('meta[name="build"]')||{}).content;
   fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/<meta name="build" content="([^"]+)"/);
@@ -2387,7 +2387,7 @@ function mkHook(side){const g=new THREE.BufferGeometry();g.setAttribute('positio
   return{side,state:'none',line,head,obj:null,local:new V3(),point:new V3(),tip:new V3(),len:0};}
 const hooks=[mkHook(-1),mkHook(1)];
 const dirFrom=(y,p,out=new V3())=>out.set(-Math.sin(y)*Math.cos(p),Math.sin(p),-Math.cos(y)*Math.cos(p));
-function hipPos(side,out){return pTrick.localToWorld(out.set(side*.24,-.02,.06));}
+function hipPos(side,out){return pTrick.localToWorld(out.set(-side*.24,-.02,.06));}   /* le soldat regarde vers +z : sa gauche est en x négatif vu de face, donc -side (Q = hanche gauche, E = hanche droite ; avant, les câbles se croisaient) */
 const AIM_OFFS=[[0,0],[.03,0],[-.03,0],[0,.03],[0,-.03],[.06,0],[-.06,0],[0,.06],[0,-.06],[.045,.045],[-.045,.045],[.09,0],[-.09,0]];
 // visée : le curseur sert de viseur (modes Auto / Verrouillage), sinon le centre de l'écran (mode Libre)
 const ndc=new THREE.Vector2(),aimTmp=new V3();
@@ -2828,8 +2828,8 @@ const GUARD_BOSS={croc:1,bete:1,agile:1,forgeron:1,assaillant:1};   /* boss qui 
 const _crF=new V3();
 function crocTop(x,z){return titanFloor(x,z,1e4);}
 const CROC_GRAV=58;   /* le Croc bondit bien plus sec que les autres titans : mêmes trajectoires, beaucoup plus rapides */
-/* le Croc frappe deux fois plus fort, trois fois enragé */
-function crocDmgK(t){return t&&t.type==='croc'&&!t.army?(t.enraged?3:2):1;}
+/* le Croc frappe quatre fois plus fort, six fois enragé */
+function crocDmgK(t){return t&&t.type==='croc'&&!t.army?(t.enraged?6:4):1;}
 function crocLeap(t,x,z,yT,arc){const r=t.root.position,g=CROC_GRAV;let top=Math.max(r.y,yT);
   for(let i=1;i<10;i++){const f=i/10;top=Math.max(top,crocTop(lerp(r.x,x,f),lerp(r.z,z,f))+1.5);}   // passe par-dessus ce qui est entre lui et la cible
   top+=arc||2;if(top-r.y>32)return 0;

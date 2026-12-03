@@ -9,7 +9,7 @@
   document.addEventListener('DOMContentLoaded',()=>walk(document.documentElement));})();
 </script>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="build" content="20261201134012">
+<meta name="build" content="20261203175509">
 <script>/* site en ligne : si une version plus récente est publiée, la page se recharge une fois (le navigateur gardait l'ancienne jusqu'à 10 min) */
 (function(){try{if(!/github\.io$/.test(location.hostname))return;const cur=(document.querySelector('meta[name="build"]')||{}).content;
   fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/<meta name="build" content="([^"]+)"/);
@@ -2391,7 +2391,7 @@ function hipPos(side,out){return pTrick.localToWorld(out.set(-side*.24,-.02,.06)
 const AIM_OFFS=[[0,0],[.03,0],[-.03,0],[0,.03],[0,-.03],[.06,0],[-.06,0],[0,.06],[0,-.06],[.045,.045],[-.045,.045],[.09,0],[-.09,0]];
 // visée : le curseur sert de viseur (modes Auto / Verrouillage), sinon le centre de l'écran (mode Libre)
 const ndc=new THREE.Vector2(),aimTmp=new V3();
-const freeLook=()=>save.camMode==='libre'||save.camMode==='fps'||save.camMode==='cine';const cursorAim=()=>!(freeLook()&&locked);
+const freeLook=()=>save.camMode==='libre'||save.camMode==='fps'||save.camMode==='cine';const cursorAim=()=>!(freeLook()&&(locked||PAD.on));   /* manette : la vue libre vise au centre, comme avec la souris capturée */
 function aimDir(yo,po,out){
   if(cursorAim()){ndc.set(mouseX/innerWidth*2-1,-(mouseY/innerHeight)*2+1);ray.setFromCamera(ndc,camera);out.copy(ray.ray.direction);}
   else dirFrom(yaw,pitch+(GREC&&gunMode()?GREC:0),out);   /* pistolets : le recul relève aussi la visée (tirs rapides = dispersion vers le haut), puis elle redescend */
@@ -4395,16 +4395,21 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseR=false;GUN.
 const cv=renderer.domElement;
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('contextmenu',e=>{if(state==='play')e.preventDefault();});
+/* bouton principal (clic gauche) et secondaire (clic droit) : partagés entre la souris et la manette */
+function primDown(){if(pgMode()&&!grab){PG.down=performance.now();PG.closed=false;return;}   /* portal gun : clic = portail, maintenu 1 s = on referme tout */
+  if(bladesAway()&&!grab){drawBlades();return;}if(gunMode()&&!grab){GUN.hold=true;fireGun();return;}if(spearMode())beginAim();else if(grab)attackPrimary();else{CHG.down=true;CHG.t=0;CHG.msg=false;}}
+function secDown(){mouseR=true;for(const h of hooks)if(h.state==='none'||h.state==='back')fireHook(h);}
+function primUp(){if(PG.down){const h=performance.now()-PG.down;PG.down=0;if(!PG.closed&&h<1000&&pgMode())pgFire();return;}GUN.hold=false;if(spAim)releaseAim();
+  else if(CHG.down){const on=CHG.on;CHG.down=false;if(state!=='play'){chgCancel();return;}if(on)chargeRelease();else{chgCancel();attackPrimary();}}}
+function secUp(){mouseR=false;}
 cv.addEventListener('mousedown',e=>{CINE.inp=performance.now();
   if(state!=='play')return;
   if(!locked&&!noLock){goFull();lockPointer();return;}
   if(e.button===1){e.preventDefault();nextLock();return;}
-  if(e.button===0&&pgMode()&&!grab){PG.down=performance.now();PG.closed=false;return;}   /* portal gun : clic = portail, maintenu 1 s = on referme tout */
-  if(e.button===0){if(bladesAway()&&!grab){drawBlades();return;}if(gunMode()&&!grab){GUN.hold=true;fireGun();return;}if(spearMode())beginAim();else if(grab)attackPrimary();else{CHG.down=true;CHG.t=0;CHG.msg=false;}}
-  if(e.button===2){mouseR=true;for(const h of hooks)if(h.state==='none'||h.state==='back')fireHook(h);}
+  if(e.button===0)primDown();
+  if(e.button===2)secDown();
 });
-addEventListener('mouseup',e=>{if(e.button===0&&PG.down){const h=performance.now()-PG.down;PG.down=0;if(!PG.closed&&h<1000&&pgMode())pgFire();return;}if(e.button===0)GUN.hold=false;if(e.button===2)mouseR=false;if(e.button===0&&spAim)releaseAim();
-  else if(e.button===0&&CHG.down){const on=CHG.on;CHG.down=false;if(state!=='play'){chgCancel();return;}if(on)chargeRelease();else{chgCancel();attackPrimary();}}});
+addEventListener('mouseup',e=>{if(e.button===0)primUp();if(e.button===2)secUp();});
 // déplacements de souris parasites : ignorés au moment où la souris est capturée, et quand un seul événement saute
 // beaucoup plus loin que le mouvement en cours (bug connu du verrouillage du pointeur sous Windows)
 const MSP={skip:0,ax:0,ay:0};
@@ -4422,12 +4427,165 @@ addEventListener('mousemove',e=>{
 function goFull(){if(!save.fullscreen||document.fullscreenElement)return;try{const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen({navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{});}catch(e){}}
 let zoomSaveT=0;function setZoom(z){zoomBase=clamp(z,1.8,13);save.zoom=+zoomBase.toFixed(2);clearTimeout(zoomSaveT);zoomSaveT=setTimeout(persist,400);}
 cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoomBase+e.deltaY*.006*Math.max(.5,zoomBase/6));},{passive:false});
-function lockFailed(){if(lockPointer.raw)return;noLock=true;if(save.camMode==='libre'){save.camMode='auto';persist();toast('Mode Libre indisponible ici : la souris ne peut pas être capturée. Retour en Auto.');}}
+function lockFailed(){if(lockPointer.raw)return;noLock=true;if(PAD.on)return;   /* à la manette, la souris n'a pas besoin d'être capturée : on garde la caméra choisie */if(save.camMode==='libre'){save.camMode='auto';persist();toast('Mode Libre indisponible ici : la souris ne peut pas être capturée. Retour en Auto.');}}
 // mouvement brut de la souris (sans l'accélération de Windows) quand le navigateur le permet : plus de sauts ; sinon verrouillage classique
 function lockPointer(){const plain=()=>{lockPointer.raw=false;try{const r=cv.requestPointerLock();if(r&&r.catch)r.catch(lockFailed);}catch(e){lockFailed();}};
   if(lockPointer.noRaw){plain();return;}lockPointer.raw=true;   /* pendant l'essai en mouvement brut, un refus n'est pas un échec : on retente en classique */
   try{const r=cv.requestPointerLock({unadjustedMovement:true});if(r&&r.then)r.then(()=>{lockPointer.raw=false;},()=>{lockPointer.noRaw=true;plain();});else lockPointer.raw=false;}
   catch(e){lockPointer.noRaw=true;plain();}}
+/* ================= MANETTE XBOX (v105) =================
+   Manette lue à chaque image (API Gamepad du navigateur, Bluetooth ou câble). En jeu, chaque bouton déclenche exactement la même action
+   que la touche ou le bouton de souris correspondant ; sticks analogiques pour marcher et viser ; vibrations ; menus à la croix.
+   Boutons réattribuables et aides à la visée (désactivées par défaut) dans Options > Manette Xbox. Le clavier et la souris ne changent pas. */
+const PAD_BTN=['A','B','X','Y','LB','RB','LT','RT','View','Menu','Clic stick gauche','Clic stick droit','Croix haut','Croix bas','Croix gauche','Croix droite','Xbox'];
+/* [id, nom, ce que ça fait, touche ou action, bouton par défaut] */
+const PAD_ACTS=[
+ ['gas','Gaz / saut','Maintenir : propulsion au gaz. Au sol : saut. Contre un mur : saut mural.','Space',0],
+ ['dash','Course / ruée','Au sol, maintenir : courir. En l\'air : ruée.','ShiftLeft',4],
+ ['attack','Coup de lame / tir','Coup de lame ; maintenir : coupe chargée. Lances : viser puis relâcher. Pistolets, portal gun.','prim',5],
+ ['hookL','Grappin gauche','Maintenir : le grappin gauche reste accroché.','KeyQ',6],
+ ['hookR','Grappin droit','Maintenir : le grappin droit reste accroché.','KeyE',7],
+ ['hooks2','Les deux grappins','Tire les deux grappins à la fois (comme le clic droit).','sec',-1],
+ ['spin','Tourbillon / se libérer','Tourbillon ; dans une main de titan : se libérer ; interrupteur de la prairie.','KeyF',2],
+ ['flip','Salto','Figure aérienne.','KeyC',1],
+ ['roll','Vrille','Figure aérienne.','KeyX',10],
+ ['weapon','Changer d\'arme','Lames, lances, pistolets, portal gun.','KeyB',3],
+ ['sheath','Ranger / sortir les lames','','KeyG',13],
+ ['salute','Salut','','KeyH',14],
+ ['cam','Changer de caméra','Libre, verrouillage, auto, 1re personne.','KeyV',12],
+ ['target','Cibler un titan','Change de titan ciblé (caméra verrouillage).','KeyT',11],
+ ['turn','Demi-tour','La caméra se retourne.','KeyR',15],
+ ['zoom','Distance de la caméra','Passe de proche à moyenne à lointaine.','zoom',8],
+ ['pause','Pause','Ouvre ou ferme le menu.','pause',9]];
+const PAD_ASSIST=[
+ ['accel','Accélération de la caméra','Stick droit poussé à fond : la caméra tourne de plus en plus vite pour les demi-tours rapides.'],
+ ['friction','Ralentissement sur les cibles','La visée ralentit quand elle passe sur une nuque ou un titan : plus facile de s\'arrêter pile dessus.'],
+ ['magnet','Aimant de visée','Quand la visée passe près d\'une nuque, elle s\'en rapproche doucement.'],
+ ['napeTurn','Pivot vers la nuque','En attaquant, la caméra pivote vers la nuque à portée la plus proche devant toi.'],
+ ['smartHook','Grappins intelligents','Si le grappin ne touche rien là où tu vises, il s\'accroche au mur, au toit ou au titan le plus proche de ta visée.'],
+ ['swing','Grappin d\'élan','En vol, le grappin vise un peu devant et au-dessus de ta trajectoire pour garder l\'élan.'],
+ ['autoRelease','Relâche à l\'ancre','Le grappin se décroche tout seul quand tu arrives sur l\'ancre, même si la gâchette est encore enfoncée.']];
+const PAD={gp:null,on:false,prev:[],k:{},mx:0,my:0,mv:0,turn:null,firing:false,bind:null,rep:{},accT:0,rbUntil:0,rbS:0,greet:false,focus:null};
+function padCfg(){const s=save.pad||(save.pad={});if(!s.map)s.map={};if(!s.as)s.as={};for(const k of ['sensH','sensV','dz','vib'])if(typeof s[k]!=='number')s[k]={sensH:1,sensV:.8,dz:.14,vib:.8}[k];if(typeof s.invY!=='boolean')s.invY=false;return s;}
+const padBtnOf=id=>{const m=padCfg().map;if(m[id]!==undefined)return m[id];const a=PAD_ACTS.find(x=>x[0]===id);return a?a[4]:-1;};
+const padAs=k=>!!padCfg().as[k];
+function padStatus(){const g=PAD.gp;return g?'Manette détectée : '+String(g.id).replace(/\s*\(.*$/,'').slice(0,40):'Aucune manette détectée : branche-la ou connecte-la en Bluetooth, puis appuie sur un de ses boutons.';}
+/* ----- vibrations : déclenchées par les mêmes événements que les bruitages ----- */
+const PAD_RB={grappin_ancre:[.22,.3,80],lame_coupe:[.3,.45,90],tendon:[.45,.5,120],yeux:[.35,.4,100],nuque_coupe:[.8,.9,260],coup_bloque:[.5,.3,120],coupe_chargee:[.35,.5,140],tourbillon:[.25,.4,200],ruee:[.2,.35,110],evasion:[.6,.6,200],
+  explosion:[1,.8,350],frappe_sol:[.9,.6,420],pietinement:[.9,.6,360],onde_choc:[1,.8,500],explosion_geante:[.8,.6,600],blessure:[.85,.7,280],morsure:[1,.9,350],atterrissage:[.5,.3,150],roulade:[.2,.2,90],
+  titan_tombe:[.6,.4,300],titan_atterrit:[.45,.3,200],titan_pas_lourd:[.3,.12,90],lance_tir:[.4,.5,120],pistolet:[.45,.6,90],lance_declenche:[.3,.3,80],boss_cri:[.4,.2,500]};
+function padRumble(s,w,ms){const gp=PAD.gp,k=padCfg().vib;if(!gp||!PAD.on||!(k>0)||document.hidden)return;const va=gp.vibrationActuator;if(!va||!va.playEffect)return;s=Math.min(1,s*k);w=Math.min(1,w*k);if(s<.03&&w<.03)return;
+  const nw=performance.now();if(nw<PAD.rbUntil&&Math.max(s,w)<PAD.rbS)return;PAD.rbUntil=nw+ms;PAD.rbS=Math.max(s,w);try{const r=va.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:s,weakMagnitude:w});if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+{const _sk=sndK;sndK=function(k,fn,o={}){_sk(k,fn,o);if(!PAD.gp||!PAD.on)return;const R=PAD_RB[k];if(!R)return;let a=o.gain!==undefined?Math.min(1,o.gain):1;
+  if(o.at){const d=o.at.distanceTo(player.center),RR=Math.min(o.R||200,k==='titan_pas_lourd'?80:400);a*=Math.max(0,1-d/RR);}if(a>.05)padRumble(R[0]*a,R[1]*a,R[2]);};}
+/* ----- actions de jeu : exactement celles du clavier et de la souris ----- */
+function padKey(code,down){try{dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true}));}catch(e){}}
+function padAct(id,down){const a=PAD_ACTS.find(x=>x[0]===id);if(!a)return;const t=a[3];CINE.inp=performance.now();
+  if(t==='prim'){if(down){if(state!=='play')return;if(padAs('napeTurn'))padNapeTurn();primDown();}else primUp();return;}
+  if(t==='sec'){if(down){if(state!=='play')return;PAD.firing=true;try{secDown();}finally{PAD.firing=false;}}else secUp();return;}
+  if(t==='zoom'){if(down&&state==='play'){const Z=[3.2,5.2,8.5];let i=Z.findIndex(z=>zoomBase<z-.05);if(i<0)i=0;setZoom(Z[i]);}return;}
+  if(t==='pause'){if(down){if(NET.on&&NET.menu)resume();else if(state==='play')pause();else if(state==='pause')resume();}return;}
+  if(id==='hookL'||id==='hookR'){PAD.firing=down;try{padKey(t,down);}finally{PAD.firing=false;}return;}
+  padKey(t,down);}
+function padReleaseAll(){for(const a of PAD_ACTS)if(PAD.prev[padBtnOf(a[0])])padAct(a[0],false);for(const c in PAD.k)if(PAD.k[c]){keys[c]=false;PAD.k[c]=false;}PAD.mx=PAD.my=PAD.mv=0;PAD.prev=[];}
+/* ----- cibles pour les aides : nuques des titans visibles devant la caméra ----- */
+const _padV=new V3(),_padA=new V3();
+function padTargets(maxD){const L=[];for(const t of titans){if(t.state==='dead'||t.gone||!t.nape)continue;const p=t.nape.getWorldPosition(new V3());if(p.distanceTo(player.center)<maxD)L.push({p,t});}
+  if(typeof ORIG!=='undefined'&&ORIG&&!ORIG.dead&&ORIG.nape&&ORIG.nape.getWorldPosition){const p=ORIG.nape.getWorldPosition(new V3());if(p.distanceTo(player.center)<maxD*2)L.push({p,t:null});}return L;}
+function padAimAngle(p){aimDir(0,0,_padA);_padV.subVectors(p,camera.position).normalize();return Math.acos(clamp(_padA.dot(_padV),-1,1));}
+function padAimAt(p,k){   /* rapproche la visée de p d'une fraction k (vue libre : lacet et tangage ; autres vues : curseur) */
+  if(!cursorAim()){_padV.subVectors(p,camera.position).normalize();const ty=Math.atan2(-_padV.x,-_padV.z),tp=Math.asin(clamp(_padV.y,-1,1));yaw+=wrapA(ty-yaw)*k;pitch=clamp(pitch+(tp-pitch)*k,-1.45,1.45);}
+  else{_padV.copy(p).project(camera);if(_padV.z>1)return;const sx=(_padV.x+1)/2*innerWidth,sy=(1-_padV.y)/2*innerHeight;mouseX=clamp(mouseX+(sx-mouseX)*k,0,innerWidth-1);mouseY=clamp(mouseY+(sy-mouseY)*k,0,innerHeight-1);}}
+function padNapeTurn(){let best=null,bs=1e9;for(const o of padTargets(60)){const s=o.t?o.t.s:6,reach=ST.range*2.6+2.5*s,d=o.p.distanceTo(player.center);if(d>reach)continue;const an=padAimAngle(o.p);if(an>1.3)continue;const sc=d+an*12;if(sc<bs){bs=sc;best=o.p;}}
+  if(best)PAD.turn={p:best.clone(),t:.16};}
+/* ----- grappins assistés : mêmes rayons que la souris, avec des décalages supplémentaires ----- */
+{const _ch=castHook;const withOffs=(offs,fn)=>{const keep=AIM_OFFS.slice();AIM_OFFS.length=0;for(const o of offs)AIM_OFFS.push(o);try{return fn();}finally{AIM_OFFS.length=0;for(const o of keep)AIM_OFFS.push(o);}};
+  castHook=function(yo,side){if(!PAD.firing||!PAD.on)return _ch(yo,side);const p=player;
+    if(padAs('swing')&&!p.grounded&&p.vel.length()>8){aimDir(0,0,_padA);const vy=Math.atan2(-p.vel.x,-p.vel.z),ay=Math.atan2(-_padA.x,-_padA.z),dv=clamp(wrapA(vy-ay),-.3,.3);
+      const h=withOffs([[dv*.5,.1],[dv*.5,.18],[dv,.12],[0,.14],[dv*.3,.06]],()=>_ch(yo,side));if(h&&h.point){_padV.subVectors(h.point,p.center);if(_padV.dot(p.vel)>0&&h.point.y>p.center.y-2)return h;}}
+    let h=_ch(yo,side);if(h||!padAs('smartHook'))return h;
+    const offs=[];for(const r of [.12,.18,.25])for(let i=0;i<10;i++){const a=i/10*Math.PI*2;offs.push([Math.cos(a)*r,Math.sin(a)*r*.8+.03]);}return withOffs(offs,()=>_ch(yo,side));};}
+/* ----- lecture de la manette, à chaque image ----- */
+function padPick(){const gs=navigator.getGamepads?navigator.getGamepads():[];let g=null;for(const x of gs)if(x&&x.connected&&x.mapping==='standard'){g=x;break;}if(!g)for(const x of gs)if(x&&x.connected){g=x;break;}return g;}
+function padStick(x,y,dz){const m=Math.hypot(x,y);if(m<dz)return[0,0,0];const k=Math.min(1,(m-dz)/(1-dz));return[x/m*k,y/m*k,k];}
+function padMenuOn(){return state!=='play'||(NET.on&&NET.menu)||!!document.getElementById('sndAdm')||!!document.getElementById('padAdm');}
+function padPoll(dt){let gp;try{gp=padPick();}catch(e){gp=null;}
+  if(!gp){if(PAD.gp){padReleaseAll();PAD.gp=null;PAD.on=false;padFocus(null);}return;}   /* manette débranchée : retour au clavier et à la souris */
+  PAD.gp=gp;const C=padCfg(),b=gp.buttons,ax=gp.axes,cur=[];
+  for(let i=0;i<17;i++){const x=b[i];cur[i]=!!x&&(i===6||i===7?x.value>(PAD.prev[i]?.22:.38):x.pressed);}
+  const L=padStick(ax[0]||0,ax[1]||0,C.dz),Rs=padStick(ax[2]||0,ax[3]||0,C.dz);
+  if(cur.some(v=>v)||L[2]>.2||Rs[2]>.2){if(!PAD.on){PAD.on=true;if(!PAD.greet){PAD.greet=true;toastT=0;toast('Manette Xbox prête · réglages : Options > Manette Xbox');}if(sfx.ctx&&sfx.ctx.state==='suspended'){try{sfx.ctx.resume();}catch(e){}}}}
+  if(PAD.bind){padBindTick(cur);PAD.prev=cur;return;}
+  if(padMenuOn()){if(PAD.mv||Object.values(PAD.k).some(v=>v))padReleaseAll();padMenu(cur,L,dt);PAD.prev=cur;return;}
+  padFocus(null);
+  for(const a of PAD_ACTS){const bi=padBtnOf(a[0]);if(bi<0)continue;if(cur[bi]&&!PAD.prev[bi])padAct(a[0],true);else if(!cur[bi]&&PAD.prev[bi])padAct(a[0],false);}
+  /* stick gauche : déplacement analogique (et les touches ZQSD pour le reste du jeu : course murale, figures…) */
+  PAD.mx=L[0];PAD.my=L[1];PAD.mv=L[2];
+  for(const [code,on] of [['KeyW',L[1]<-.5],['KeyS',L[1]>.5],['KeyA',L[0]<-.5],['KeyD',L[0]>.5]]){if(on&&!PAD.k[code]){PAD.k[code]=true;keys[code]=true;}else if(!on&&PAD.k[code]){PAD.k[code]=false;keys[code]=false;}}
+  /* stick droit : caméra et visée (courbe douce, sensibilité, inversion, accélération optionnelle) */
+  if(state==='play'){let rx=Rs[0],ry=Rs[1]*(C.invY?-1:1);const m=Rs[2];
+    if(m>0){CINE.inp=performance.now();const cv=Math.pow(m,1.7)/Math.max(m,1e-3);let kx=rx*cv,ky=ry*cv;
+      if(padAs('accel')){if(m>.92)PAD.accT=Math.min(.8,PAD.accT+dt);else PAD.accT=Math.max(0,PAD.accT-dt*3);const ak=1+PAD.accT*1.1;kx*=ak;ky*=ak;}
+      if(padAs('friction')){for(const o of padTargets(120))if(padAimAngle(o.p)<.075){kx*=.45;ky*=.45;break;}}
+      if(!cursorAim()){yaw-=kx*3.1*C.sensH*dt;pitch=clamp(pitch-ky*2.2*C.sensV*dt,-1.45,1.45);}
+      else{mouseX=clamp(mouseX+kx*1300*C.sensH*dt,0,innerWidth-1);mouseY=clamp(mouseY+ky*1000*C.sensV*dt,0,innerHeight-1);}}
+    else PAD.accT=0;
+    if(padAs('magnet')&&(m>0||PAD.mv>0)){let best=null,ba=.12;for(const o of padTargets(110)){const an=padAimAngle(o.p);if(an<ba){ba=an;best=o.p;}}if(best)padAimAt(best,Math.min(1,dt*2.2*(1-ba/.12)));}
+    if(PAD.turn){PAD.turn.t-=dt;padAimAt(PAD.turn.p,Math.min(1,dt*14));if(PAD.turn.t<=0)PAD.turn=null;}
+    if(padAs('autoRelease'))for(const h of hooks)if(h.state==='att'&&h.point.distanceTo(player.center)<3){const bi=padBtnOf(h.side<0?'hookL':'hookR');if(bi>=0&&cur[bi]){h.state='back';}}}
+  PAD.prev=cur;}
+/* ----- menus à la manette : croix ou stick gauche pour se déplacer, A pour valider, B pour revenir ----- */
+function padFocus(el){if(PAD.focus&&PAD.focus!==el)PAD.focus.classList.remove('padF');PAD.focus=el;if(el){el.classList.add('padF');try{el.focus({preventScroll:true});}catch(e){}try{el.scrollIntoView({block:'nearest',inline:'nearest'});}catch(e){}}}
+function padItems(){const root=document.getElementById('padAdm')||document.getElementById('sndAdm')||document.body;const out=[];
+  for(const el of root.querySelectorAll('button,input,select,a[href],[data-map],[data-mod],[tabindex]:not([tabindex="-1"])')){if(el.disabled||el.type==='hidden'||el.tagName==='CANVAS')continue;const r=el.getBoundingClientRect();if(r.width<2||r.height<2||!el.getClientRects().length)continue;
+    let p=el,ok=true;while(p&&p!==document.body){const cs=getComputedStyle(p);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity===0){ok=false;break;}if(p.hidden){ok=false;break;}p=p.parentElement;}if(!ok)continue;
+    if(root===document.body&&(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth))continue;out.push(el);}return out;}
+function padMove(dir){const its=padItems();if(!its.length)return;let cur=PAD.focus&&its.includes(PAD.focus)?PAD.focus:null;if(!cur){padFocus(its[0]);return;}
+  const a=cur.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2;let best=null,bs=1e9;
+  for(const el of its){if(el===cur)continue;const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,dx=x-ax,dy=y-ay;
+    const along=dir==='r'?dx:dir==='l'?-dx:dir==='d'?dy:-dy,perp=dir==='r'||dir==='l'?Math.abs(dy):Math.abs(dx);if(along<=4)continue;const s=along+perp*2.2;if(s<bs){bs=s;best=el;}}
+  if(best)padFocus(best);}
+function padAdjust(el,s){if(el.tagName==='SELECT'){const n=el.options.length;if(!n)return;el.selectedIndex=clamp(el.selectedIndex+s,0,n-1);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return true;}
+  if(el.tagName==='INPUT'&&el.type==='range'){const st=+el.step||1,mn=+el.min||0,mx=+el.max||100;el.value=clamp(+el.value+s*st,mn,mx);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return true;}return false;}
+function padMenu(cur,L,dt){const now=performance.now(),pr=PAD.prev;
+  const dirs={u:cur[12]||L[1]<-.6,d:cur[13]||L[1]>.6,l:cur[14]||L[0]<-.6,r:cur[15]||L[0]>.6};
+  for(const k in dirs){if(dirs[k]){const R=PAD.rep[k];if(!R||now>=R){PAD.rep[k]=now+(R?110:380);const el=PAD.focus;if((k==='l'||k==='r')&&el&&padAdjust(el,k==='r'?1:-1))continue;padMove(k);}}else PAD.rep[k]=0;}
+  if(cur[0]&&!pr[0]){const el=PAD.focus&&padItems().includes(PAD.focus)?PAD.focus:null;if(el){if(el.tagName==='INPUT'&&el.type==='range')return;el.click();}else padMove('d');}
+  if(cur[1]&&!pr[1]){const pa=document.getElementById('padAdm'),sa=document.getElementById('sndAdm');if(pa){pa.remove();padFocus(null);}else if(sa){sa.remove();padFocus(null);}else if(NET.on&&NET.menu)resume();else if(state==='pause')resume();else{padKey('Escape',true);padKey('Escape',false);}}
+  if(cur[9]&&!pr[9]){if(NET.on&&NET.menu)resume();else if(state==='pause')resume();}}
+/* ----- écran de réglages de la manette ----- */
+function padBindTick(cur){const B=PAD.bind;if(!B.armed){if(!cur.some(v=>v))B.armed=true;return;}const i=cur.findIndex((v,k)=>v&&!PAD.prev[k]);if(i<0)return;
+  const C=padCfg(),old=padBtnOf(B.id);for(const a of PAD_ACTS)if(a[0]!==B.id&&padBtnOf(a[0])===i)C.map[a[0]]=old;   /* bouton déjà pris : les deux actions échangent leurs boutons */
+  C.map[B.id]=i;PAD.after=B.id;PAD.bind=null;persist();padAdmin();}
+function padAdmin(){let el=document.getElementById('padAdm');const sc=el?el.scrollTop:0;if(el)el.remove();el=document.createElement('div');el.id='padAdm';
+  if(!document.getElementById('padCss')){const st=document.createElement('style');st.id='padCss';st.textContent='.padF{outline:3px solid #ffd257!important;outline-offset:2px!important;box-shadow:0 0 0 6px rgba(255,210,87,.25)!important}#padAdm button{all:unset;box-sizing:border-box;cursor:pointer;background:#2b2f36;border:1px solid #59606b;border-radius:4px;padding:3px 10px;color:#eee;font:13px Arial}#padAdm button:hover{background:#3d444f}#padAdm .pb{display:inline-block;min-width:120px;padding:3px 8px;border-radius:4px;background:#1b1e23;border:1px solid #444;color:#ffd257;font-weight:bold}#padAdm input[type=checkbox]{transform:scale(1.25);margin-right:6px;vertical-align:middle}';document.head.appendChild(st);}
+  el.style.cssText='position:fixed;inset:0;z-index:210;background:rgba(8,9,11,.96);color:#eee;font:13px/1.4 Arial;overflow:auto;padding:16px;box-sizing:border-box';
+  const C=padCfg(),pct=v=>Math.round(v*100)+' %',sl=(k,v,mn,mx,st)=>`<input type="range" data-pk="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}" style="width:150px;vertical-align:middle"> <b>${k==='dz'?pct(v):pct(v)}</b>`;
+  let h='<div style="max-width:980px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="margin:0;color:var(--gold,#d6aa5a);font-size:20px">Manette Xbox</h2><div><button data-pa="close">Fermer</button></div></div>';
+  h+=`<p style="opacity:.85;margin:6px 0 12px">${padStatus()} À la manette : croix ou stick gauche pour te déplacer dans ce menu, A pour valider, gauche/droite pour régler un curseur, B pour fermer. Le clavier et la souris ne sont pas modifiés.</p>`;
+  h+='<h3 style="margin:12px 0 6px;font-size:15px;color:#9fd0ff">Sticks et vibrations</h3><div style="display:flex;flex-wrap:wrap;gap:8px 26px">';
+  h+=`<label>Sensibilité horizontale ${sl('sensH',C.sensH,.2,3,.05)}</label><label>Sensibilité verticale ${sl('sensV',C.sensV,.2,3,.05)}</label><label>Zone morte des sticks ${sl('dz',C.dz,.04,.35,.01)}</label><label>Vibrations ${sl('vib',C.vib,0,1.5,.05)}</label><label><input type="checkbox" data-pk="invY"${C.invY?' checked':''}> Inverser l'axe vertical</label></div>`;
+  h+='<h3 style="margin:16px 0 6px;font-size:15px;color:#9fd0ff">Boutons</h3><p style="opacity:.7;margin:0 0 6px">« Changer » puis appuie sur le bouton voulu. Si ce bouton servait déjà, les deux actions échangent leurs boutons.</p><div style="display:grid;grid-template-columns:minmax(180px,1fr) auto auto 2fr;gap:6px 12px;align-items:center">';
+  for(const a of PAD_ACTS){const bi=padBtnOf(a[0]),wait=PAD.bind&&PAD.bind.id===a[0];h+=`<b>${a[1]}</b><span class="pb">${wait?'Appuie sur un bouton…':bi>=0?PAD_BTN[bi]:'—'}</span><span style="white-space:nowrap"><button data-pb="${a[0]}">Changer</button> <button data-pu="${a[0]}">Retirer</button></span><span style="opacity:.65;font-size:12px">${a[2]}</span>`;}
+  h+='</div><div style="margin-top:8px"><button data-pa="resetB">Boutons par défaut</button></div>';
+  h+='<h3 style="margin:16px 0 6px;font-size:15px;color:#9fd0ff">Aides à la visée et au grappin <span style="color:#bbb;font-weight:normal;font-size:12px">(désactivées par défaut, seulement à la manette)</span></h3><div style="display:grid;grid-template-columns:minmax(230px,1fr) 2fr;gap:8px 14px;align-items:center">';
+  for(const [k,n,d] of PAD_ASSIST)h+=`<label style="white-space:nowrap"><input type="checkbox" data-pas="${k}"${padAs(k)?' checked':''}> ${n}</label><span style="opacity:.7;font-size:12px">${d}</span>`;
+  h+='</div><div style="height:30px"></div></div>';el.innerHTML=h;document.body.appendChild(el);el.scrollTop=sc;
+  el.addEventListener('input',e=>{const k=e.target.dataset.pk;if(!k||e.target.type!=='range')return;C[k]=+e.target.value;e.target.nextElementSibling.textContent=pct(C[k]);persist();});
+  el.addEventListener('change',e=>{const t=e.target;if(t.dataset.pk==='invY'){C.invY=t.checked;persist();}if(t.dataset.pas){C.as[t.dataset.pas]=t.checked;persist();}});
+  el.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.pa==='close'){el.remove();padFocus(null);PAD.bind=null;return;}if(b.dataset.pa==='resetB'){C.map={};persist();padAdmin();return;}
+    if(b.dataset.pb){PAD.bind={id:b.dataset.pb,armed:false};padAdmin();const s=el.isConnected?null:document.querySelector(`#padAdm [data-pb="${b.dataset.pb}"]`);if(s)padFocus(s);return;}
+    if(b.dataset.pu){C.map[b.dataset.pu]=-1;persist();padAdmin();const s=document.querySelector(`#padAdm [data-pu="${b.dataset.pu}"]`);if(s)padFocus(s);}});
+  for(const ev of ['mousedown','mouseup','keydown'])el.addEventListener(ev,e=>e.stopPropagation());
+  if(PAD.gp){const id=PAD.bind?PAD.bind.id:PAD.after;PAD.after=null;const f=id?el.querySelector(`[data-pb="${id}"]`):el.querySelector('button');if(f)padFocus(f);}}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='g_padAdm'){e.preventDefault();padAdmin();}});
+addEventListener('gamepadconnected',e=>{PAD.gp=e.gamepad;const s=document.getElementById('padSt');if(s)s.textContent=padStatus();});
+addEventListener('gamepaddisconnected',()=>{const s=document.getElementById('padSt');setTimeout(()=>{if(s)s.textContent=padStatus();},50);if(state==='play'&&PAD.on){toastT=0;toast('Manette déconnectée');}});
+/* clavier ou souris utilisés : on repasse en mode clavier-souris (visée au curseur selon la caméra choisie) */
+addEventListener('keydown',e=>{if(e.isTrusted&&PAD.on&&!/^(Alt|Shift|Control|Meta)/.test(e.code))PAD.on=false;},true);
+addEventListener('mousedown',e=>{if(e.isTrusted)PAD.on=false;},true);
+
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cv;if(locked){noLock=false;MSP.skip=2;MSP.ax=MSP.ay=0;mouseX=innerWidth/2;mouseY=innerHeight/2;}else if(state==='play')pause();});
 document.addEventListener('pointerlockerror',lockFailed);
 
@@ -4676,6 +4834,7 @@ function renderMenu(){
     h+=chk('g_blur','Flou de mouvement',g.blur)+chk('g_lines','Traits de vitesse',g.lines)+chk('g_decals','Marques de sang au sol et sur les murs',g.decals)+chk('g_chgGlow','Halo d\'écran pendant la coupe chargée',g.chgGlow!==false)+'</div>';
     h+='<p class="note">La résolution dynamique baisse un peu l\'image seulement quand le jeu passe sous le seuil choisi, puis la remonte ; sous 20 images/s elle intervient toujours. Si le jeu manque encore de fluidité : baisse la qualité des ombres, la distance de vue ou les shaders.</p>';
     h+=grp('Jouabilité');
+    h+=sub('Manette Xbox')+`<span id="padSt" style="opacity:.8">${padStatus()}</span> <button type="button" id="g_padAdm" style="margin-left:8px">Régler la manette…</button></div>`;
     h+=sub('Caméra et souris');
     h+=`<label for="camSel">Caméra <select id="camSel">${Object.entries(CAM_NAMES).filter(([k])=>k!=='cine'||save.camMode==='cine').map(([k,v])=>`<option value="${k}" ${save.camMode===k?'selected':''}>${v}</option>`).join('')}</select></label>`;
     h+=`<label for="follow">Suivi auto <input id="follow" type="range" min="0" max="2" step="0.1" value="${save.follow}"></label>`;
@@ -4770,7 +4929,9 @@ function updPlayer(dt,rdt){
   if(grab){for(const h of hooks)if(h.state==='fly'||h.state==='att')h.state='back';updGrabPlayer(dt);if(grab||state!=='play'){pModel.position.copy(p.pos);orient(dt);animPlayer(dt);syncVRM(dt);pModel.updateMatrixWorld();pModel.visible=true;return;}}
   const fwd=aimDir(0,0,tA);
   const ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),iz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
-  let wx=-Math.sin(yaw)*iz+Math.cos(yaw)*ix,wz=-Math.cos(yaw)*iz-Math.sin(yaw)*ix;const wl=Math.hypot(wx,wz);if(wl>0){wx/=wl;wz/=wl;}
+  let wx=-Math.sin(yaw)*iz+Math.cos(yaw)*ix,wz=-Math.cos(yaw)*iz-Math.sin(yaw)*ix;
+  if(PAD.mv>0){const px=PAD.mx,pz=-PAD.my;wx=-Math.sin(yaw)*pz+Math.cos(yaw)*px;wz=-Math.cos(yaw)*pz-Math.sin(yaw)*px;}   /* stick gauche : direction et vitesse analogiques */
+  const wl=Math.hypot(wx,wz);if(wl>0){wx/=wl;wz/=wl;}if(PAD.mv>0){const m=Math.max(.25,PAD.mv);wx*=m;wz*=m;}
   let gasUse=0,pulledOff=false;const att=attCount();
   for(const h of hooks){if(h.state!=='att')continue;
     const d=tB.subVectors(h.point,p.center),dist=d.length();if(dist<.01)continue;d.divideScalar(dist);
@@ -8129,6 +8290,7 @@ function loop(now){
   {const cap=save.gfx?(save.gfx.fps===undefined?60:+save.gfx.fps):60;if(cap>0){const iv=1000/cap;if(now<fpsMeter.next-1)return;fpsMeter.next=Math.max(fpsMeter.next+iv,now-iv*.5);}}   // limite d'images par seconde (réglage Graphismes)
   {const M=fpsMeter;M.n++;M.f++;if(now-M.t>=500){M.v=Math.round(M.n*1000/(now-M.t));M.n=0;M.t=now;dynRes(M.v);if(save.gfx&&save.gfx.showFps){if(!M.el){M.el=document.createElement('div');M.el.style.cssText='position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:6;font:700 13px/1 Arial;color:#bfe7b8;text-shadow:0 1px 2px #000;pointer-events:none;letter-spacing:.06em';document.body.appendChild(M.el);}M.el.hidden=false;M.el.textContent=M.v+' images/s';}else if(M.el)M.el.hidden=true;}}
   const rdt=Math.min(.05,(now-last)/1000);last=now;
+  try{padPoll(rdt);}catch(e){if(!PAD.err){PAD.err=1;console.warn('manette',e);}}
   if(slowT>0){slowT-=rdt;timeScale=lerp(timeScale,.22,.5);}else if(spAim&&state==='play'&&spAim.t<CFG.aimSlowMax)timeScale=lerp(timeScale,CFG.aimSlow,1-Math.exp(-12*rdt));else timeScale=Math.min(1,timeScale+rdt*3);
   if(NET.on)NET.time(rdt);   // coop : le ralenti reste local, borné par la dette de temps
   if(gameMode==='pvp'&&state!=='menu'){slowT=0;timeScale=1;}   // PvP : pas de ralenti (ni en visant, ni sur une élimination)
